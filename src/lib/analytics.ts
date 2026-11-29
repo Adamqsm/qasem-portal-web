@@ -9,3 +9,29 @@ export const GA_ID = "G-QBDGD8NFFW";
 export function isProductionDeploy(vercelEnv: string | undefined): boolean {
   return vercelEnv === "production";
 }
+
+type GtagWindow = { dataLayer?: unknown[] };
+
+/**
+ * Settings that must reach gtag before the library's own `js` and `config`
+ * calls: consent mode first (all four signals denied, then only
+ * analytics_storage granted, because the visitor accepted), then Google
+ * signals and ad personalization off. Without a consent default gtag treats
+ * the ad signals as granted. gtag.js reads Arguments objects from the
+ * dataLayer, not arrays, hence the `arguments` push.
+ */
+export function pushGoogleDefaults(win: GtagWindow): void {
+  const layer = (win.dataLayer = win.dataLayer || []);
+  const gtag = function (..._args: unknown[]) {
+    // eslint-disable-next-line prefer-rest-params
+    layer.push(arguments);
+  };
+  gtag("consent", "default", {
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+    analytics_storage: "denied",
+  });
+  gtag("consent", "update", { analytics_storage: "granted" });
+  gtag("set", { allow_google_signals: false, allow_ad_personalization_signals: false });
+}
